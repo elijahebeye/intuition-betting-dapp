@@ -1,0 +1,144 @@
+intuition-betting-dapp/
+│
+├── index.html
+├── style.css
+└── app.js
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Intuition Betting DApp</title>
+    <meta charset="utf-8">
+    <script src="https://cdn.jsdelivr.net/npm/web3@1.10.0/dist/web3.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>European League Daily Intuition</h1>
+        <button id="connectWallet">Connect Wallet</button>
+        <p id="walletAddress"></p>
+
+        <div id="matches">
+            <!-- Matches will be injected by JS -->
+        </div>
+
+        <p id="statusMessage"></p>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
+body {
+    font-family: Arial, sans-serif;
+    background: #121212;
+    color: #fff;
+    text-align: center;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+    padding: 20px;
+}
+
+button {
+    padding: 10px 20px;
+    margin: 10px;
+    background: #1da1f2;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+}
+
+.match-card {
+    background: #1e1e1e;
+    padding: 15px;
+    margin: 15px 0;
+    border-radius: 8px;
+}
+const contractAddress = "0xA19a4fA80Cb357d61203a684293699fC359b26af";
+
+// ABI generated from your Remix contract
+const contractABI = [
+    {
+        "inputs": [
+            { "internalType": "address", "name": "_ttrustToken", "type": "address" },
+            { "internalType": "uint256", "name": "_minStake", "type": "uint256" }
+        ],
+        "stateMutability": "nonpayable",
+        "type": "constructor"
+    },
+    {
+        "anonymous": false,
+        "inputs": [
+            { "indexed": true, "internalType": "address", "name": "user", "type": "address" },
+            { "indexed": false, "internalType": "uint256", "name": "matchId", "type": "uint256" },
+            { "indexed": false, "internalType": "uint8", "name": "outcome", "type": "uint8" },
+            { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" }
+        ],
+        "name": "Staked",
+        "type": "event"
+    },
+    {
+        "inputs": [
+            { "internalType": "uint256", "name": "matchId", "type": "uint256" },
+            { "internalType": "uint8", "name": "outcome", "type": "uint8" },
+            { "internalType": "uint256", "name": "amount", "type": "uint256" }
+        ],
+        "name": "stake",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+    }
+];
+
+let web3;
+let account;
+let contract;
+
+document.getElementById("connectWallet").onclick = async () => {
+    if (window.ethereum) {
+        web3 = new Web3(window.ethereum);
+        await window.ethereum.request({ method: 'eth_requestAccounts' });
+        const accounts = await web3.eth.getAccounts();
+        account = accounts[0];
+        document.getElementById("walletAddress").innerText = "Connected: " + account;
+
+        contract = new web3.eth.Contract(contractABI, contractAddress);
+
+        loadMatches();
+    } else {
+        alert("MetaMask not detected!");
+    }
+};
+
+function loadMatches() {
+    const matchesDiv = document.getElementById("matches");
+    matchesDiv.innerHTML = `
+        <div class="match-card">
+            <h2>Match 1: Barcelona vs Real Madrid</h2>
+            <button onclick="stake(1, 0)">Home Win</button>
+            <button onclick="stake(1, 1)">Draw</button>
+            <button onclick="stake(1, 2)">Away Win</button>
+        </div>
+        <div class="match-card">
+            <h2>Match 2: Chelsea vs Man City</h2>
+            <button onclick="stake(2, 0)">Home Win</button>
+            <button onclick="stake(2, 1)">Draw</button>
+            <button onclick="stake(2, 2)">Away Win</button>
+        </div>
+    `;
+}
+
+async function stake(matchId, outcome) {
+    const amount = web3.utils.toWei("0.05", "ether"); // Minimum stake 0.05 TTRUST
+    try {
+        await contract.methods.stake(matchId, outcome, amount).send({ from: account });
+        document.getElementById("statusMessage").innerHTML = `
+            ✅ You just staked $TTRUST on your INTUITION!<br>
+            <a href="https://twitter.com/intent/tweet?text=I%20just%20staked%20on%20Intuition%20DApp%20using%20$TTRUST!%20Join%20me!" target="_blank">Share on X</a>
+        `;
+    } catch (err) {
+        console.error(err);
+        alert("Transaction failed");
+    }   
+}  
